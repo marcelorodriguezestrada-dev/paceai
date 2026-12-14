@@ -5,6 +5,7 @@ import DailyCoach from "./components/DailyCoach";
 import { buildMultiRacePrompt, buildRecalibrationPrompt, mergeRecalibratedWeeks } from "./utils/multiRace";
 import { generatePlanPDF } from "./utils/generatePDF";
 import { useRaces } from "./hooks/useRaces";
+import GenericGoalPlan from "./components/GenericGoalPlan";
 
 const FB = {
   apiKey: import.meta.env.VITE_FB_API_KEY || "TU_API_KEY",
@@ -731,11 +732,15 @@ const buildPlanPrompt = (
   const profileStr = profile
     ? `CORREDOR: ${profile.name || "sin nombre"} | Nivel: ${profile.level || "principiante"} | ${profile.age ? profile.age + " años" : ""} | ${profile.weight ? profile.weight + "kg" : ""} | ${profile.height ? profile.height + "cm" : ""} | ${profile.days || 4} días/semana | Ritmo de vida: ${profile.lifeRhythm || "moderado"} | Alimentación: ${profile.alimentacion || "sin restricciones"}${profile.goalTime ? " | Tiempo objetivo: " + profile.goalTime : ""}`
     : "CORREDOR: perfil no disponible, adaptar para principiante";
+  const goalStr = race?.isGeneric
+    ? `
+OBJETIVO GENÉRICO: el corredor no tiene una carrera específica. Se prepara para correr ${race.distance} al final del plan (puede ser una carrera que elija o un test por su cuenta). Usá terreno de asfalto y condiciones típicas de Buenos Aires.${race.goalTime ? ` TIEMPO OBJETIVO para ${race.distance}: ${race.goalTime} — calibrá ritmos y series para lograrlo; si no es realista para el nivel, decilo en "validacion".` : " Sin tiempo objetivo definido: proponé uno realista en \"validacion\" según el nivel."}`
+    : "";
   return `Sos PaceAI, coach de running que aplica la metodología del Prof. Diego Ortiguera y los planes de Marcelo Rodríguez (maratonista élite argentino). Generás macrociclos periodizados, NO planes genéricos.
 
 CARRERA: ${race.name} · ${race.distance} · Fecha: ${race.date} · Terreno: ${race.terrain} · Clima: ${race.weather}
 SEMANAS DISPONIBLES: ${weeksAvailable} semanas
-${profileStr}
+${profileStr}${goalStr}
 ${paceStr}
 
 MACROCICLO PERIODIZADO (${totalSemanas} semanas — respetá esta estructura):
@@ -3114,6 +3119,13 @@ IMPORTANTE: el plan completo tiene ${totalSemanas} semanas, pero en ESTA respues
             CALENDARIO <span>2026</span>
           </h1>
         </div>
+
+        {/* Plan por distancia sin carrera del calendario */}
+        <GenericGoalPlan
+          profile={pForm.level ? pForm : profile}
+          disabled={genPlan}
+          onGenerate={(race) => handleGenerateClick(race)}
+        />
 
         {/* Banner de selección múltiple */}
         <div
