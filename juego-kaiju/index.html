@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Kaijú Rampage</title>
-<meta name="claude:search" content="Prototipo de juego de acción en 2D donde eliges entre un kaijú gigante, un T-Rex, un velociraptor, un tren o un auto y peleas contra los demás, tanques, grúas con bola de demolición y soldaditos en una ciudad de noche. Se juega con teclado o botones táctiles: moverse, saltar, aplastar y atacar con rayo, mordida o embestida. Estilo arcade con sprites dibujados, oleadas de enemigos y puntuación. Parecido a un juego de monstruos gigantes destruyendo la ciudad.">
+<meta name="claude:search" content="Prototipo de juego de acción en 2D donde eliges entre un kaijú gigante, un T-Rex, un velociraptor, un tren, un auto o un tanque que lanza soldaditos aliados, y peleas contra los demás, tanques, grúas con bola de demolición y soldaditos en una ciudad de noche. Se juega con teclado o botones táctiles: moverse, saltar, aplastar y atacar con rayo, mordida o embestida. Estilo arcade con sprites dibujados, oleadas de enemigos y puntuación. Parecido a un juego de monstruos gigantes destruyendo la ciudad.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Bungee&family=Rubik:wght@400;600&display=swap" rel="stylesheet">
 <style>
@@ -26,7 +26,7 @@ canvas#c{display:block;width:100%;height:100%;image-rendering:auto;touch-action:
 .ov{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;background:#0e0c1ccc;padding:16px;text-align:center;overflow:auto}
 .ov[hidden]{display:none}
 .ov h2{font:400 clamp(22px,4vw,40px)/1.05 Bungee,Impact,sans-serif;margin:0}
-.grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;width:min(1000px,100%)}
+.grid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px;width:min(1100px,100%)}
 @media(max-width:700px){.grid{grid-template-columns:repeat(3,minmax(0,1fr))}.ov p,.pick small{display:none}}
 .pick{background:var(--card);border:2px solid #3a3366;border-radius:12px;color:var(--ink);padding:8px;cursor:pointer;font:inherit;text-align:center}
 .pick:hover,.pick:focus-visible{border-color:var(--acc);outline:none;transform:translateY(-2px)}
@@ -47,7 +47,7 @@ kbd{background:var(--card);border:1px solid #3a3366;border-radius:5px;padding:1p
 <body>
 <main>
 <h1>Kaijú <span>Rampage</span></h1>
-<p class="sub">Prototipo: elige monstruo, dinosaurio, tren o auto y derrota a los demás… y al ejército de tanques, grúas y soldaditos.</p>
+<p class="sub">Prototipo: elige monstruo, dinosaurio, tren o auto y derrota a los demás… y al ejército de tanques, grúas y soldaditos. ¡El tanque lanza soldaditos aliados!</p>
 <div id="stage">
   <canvas id="c" width="960" height="540"></canvas>
   <div id="hud" hidden>
@@ -92,7 +92,7 @@ const C={
   raptor:{play:1,name:'Velociraptor',desc:'Ágil y saltarín. Ataque: salto con garras.',w:80,h:60,sp:6.2,jp:17,hp:110,atk:'pounce',pts:90,ehp:45,touch:12},
   tren:{play:1,name:'Tren',desc:'Largo y pesado. Ataque: embestida.',w:230,h:72,sp:4.2,jp:11,hp:160,atk:'dash',pts:150,ehp:120,touch:26},
   auto:{play:1,name:'Auto',desc:'Pequeño y veloz. Ataque: turbo.',w:84,h:42,sp:7,jp:16,hp:100,atk:'dash',pts:50,ehp:40,touch:12},
-  tanque:{name:'Tanque',w:120,h:60,sp:2.2,atk:'shell',pts:180,ehp:100,touch:16},
+  tanque:{play:1,name:'Tanque',desc:'Blindado. Ataque: lanza soldaditos aliados.',psp:3.6,jp:9,hp:170,w:120,h:60,sp:2.2,atk:'launch',pts:180,ehp:100,touch:16},
   grua:{name:'Grúa',w:140,h:170,sp:1.8,atk:'ball',pts:200,ehp:140,touch:14},
   soldado:{name:'Soldadito',w:18,h:30,sp:2.2,atk:'gun',pts:20,ehp:10,touch:3}
 };
@@ -206,12 +206,12 @@ function drawGrua(c,t){
   c.fillStyle='#555';c.beginPath();c.arc(b.x-5,b.y-5,5,0,7);c.fill();
   for(const x of [-50,-20,40]){c.fillStyle='#1a1a1a';c.beginPath();c.arc(x,-10,10,0,7);c.fill();c.fillStyle='#bbb';c.beginPath();c.arc(x,-10,4,0,7);c.fill();}
 }
-function drawSoldado(c,t){
+function drawSoldado(c,t,ally){
   const s=Math.sin(t*0.4)*3;
   c.fillStyle='#3d4a22';c.fillRect(-5+s,-12,4,12);c.fillRect(1-s,-12,4,12);
-  c.fillStyle='#5b6b30';c.fillRect(-6,-24,12,13);
+  c.fillStyle=ally?'#2f5fa8':'#5b6b30';c.fillRect(-6,-24,12,13);
   c.fillStyle='#f0c49a';c.beginPath();c.arc(1,-26,4.5,0,7);c.fill();
-  c.fillStyle='#4b5726';c.beginPath();c.arc(0,-28,6,Math.PI,0);c.fill();c.fillRect(-6,-29,13,2);
+  c.fillStyle=ally?'#1f3f7a':'#4b5726';c.beginPath();c.arc(0,-28,6,Math.PI,0);c.fill();c.fillRect(-6,-29,13,2);
   c.fillStyle='#222';c.fillRect(2,-20,14,3);
 }
 function drawChar(c,k,t,e){
@@ -254,12 +254,12 @@ function sfx(f,d,type='square',slide=0,vol=.06){
 }
 
 /* ---------- estado ---------- */
-let P,ents,parts,shots,wave,score,queue,spawnT,shake,frame=0,state='select',banner,paused=false,best=0;
+let P,ents,parts,shots,allies,wave,score,queue,spawnT,shake,frame=0,state='select',banner,paused=false,best=0;
 try{best=+localStorage.getItem('kaiju-best')||0}catch(e){}
 const keys={};
 function mk(k,player){const d=C[k];return{k,player,x:0,y:G,w:d.w,h:d.h,vx:0,vy:0,dir:1,hp:player?d.hp:d.ehp,max:player?d.hp:d.ehp,cd:0,atkT:0,inv:0,kb:0,hit:new Set(),onG:true,t:0,col:carCols[Math.random()*carCols.length|0]};}
 function start(k){
-  P=mk(k,true);P.x=W/2-P.w/2;ents=[];parts=[];shots=[];wave=0;score=0;shake=0;
+  P=mk(k,true);P.x=W/2-P.w/2;ents=[];parts=[];shots=[];allies=[];wave=0;score=0;shake=0;
   $('hname').textContent=C[k].name;$('sel').hidden=true;$('over').hidden=true;$('hud').hidden=false;
   state='play';nextWave();
 }
@@ -299,10 +299,13 @@ function startAtk(e){
   const a=C[e.k].atk;e.hit=new Set();
   if(a==='beam'){e.atkT=48;e.cd=e.player?80:200;sfx(220,.7,'sawtooth',300,.05);}
   else if(a==='bite'){e.atkT=10;e.cd=e.player?26:90;sfx(160,.15,'square',-60);}
+  else if(a==='launch'){e.atkT=10;e.cd=40;e.recoil=8;
+    if(allies.length<8)allies.push({x:e.x+e.w/2+e.dir*66-9,y:e.y-40,vx:e.dir*(5+Math.random()*2),vy:-8,w:18,h:30,dir:e.dir,hp:20,t:0,cd:30,inv:0,fly:true,spin:0,off:Math.random()*80});
+    boom(e.x+e.w/2+e.dir*66,e.y-48,5,'#ccc');sfx(180,.25,'square',200,.06);}
   else if(a==='pounce'){e.atkT=22;e.cd=40;e.vy=-8;e.onG=false;sfx(500,.2,'triangle',-200,.05);}
   else{e.atkT=22;e.cd=e.player?45:120;sfx(300,.3,'triangle',200);}
 }
-function cdMax(e){const a=C[e.k].atk;return a==='beam'?80:a==='bite'?26:a==='pounce'?40:45;}
+function cdMax(e){const a=C[e.k].atk;return a==='beam'?80:a==='bite'?26:a==='pounce'||a==='launch'?40:45;}
 const isRush=e=>e.atkT>0&&(C[e.k].atk==='dash'||C[e.k].atk==='pounce');
 function grBall(e){const b=graBall(e.t);return{x:e.x+e.w/2+e.dir*b.x,y:e.y+b.y};}
 
@@ -314,7 +317,8 @@ function update(){
   const mv=(keys.right?1:0)-(keys.left?1:0);
   if(isRush(P))P.vx=P.dir*d.sp*(d.atk==='dash'?2.6:1.7);
   else if(P.atkT>0&&d.atk==='beam')P.vx=mv*d.sp*.3;
-  else{P.vx=mv*d.sp;if(mv)P.dir=mv;}
+  else{P.vx=mv*(d.psp||d.sp);if(mv)P.dir=mv;}
+  P.recoil--;
   if(!mv&&P.atkT<=0)P.t--;
   if(keys.jump&&P.onG){P.vy=-d.jp;P.onG=false;sfx(400,.15,'triangle',300,.04);}
   if(keys.atk&&P.cd<=0)startAtk(P);
@@ -331,7 +335,7 @@ function update(){
     else spawnT=30;
   }
 
-  const pb=box(P),ab=P.atkT>0?attackBox(P):null;
+  const pb=box(P),ab=P.atkT>0&&d.atk!=='launch'?attackBox(P):null;
   for(const e of ents){
     e.t++;e.cd--;e.atkT--;
     const dx=(P.x+P.w/2)-(e.x+e.w/2);
@@ -375,9 +379,27 @@ function update(){
     if(e.k==='kaiju'&&e.atkT>0&&!e.dead){const b=attackBox(e);if(hitR(b,pb)&&P.inv<=0){P.hp-=.9;if(frame%6==0)boom(P.x+P.w/2,P.y-P.h/2,1,'#b06bff');}}
   }
   ents=ents.filter(e=>!e.dead&&!e.gone);
+  for(const a of allies){
+    a.t++;a.cd--;a.inv--;
+    if(a.fly){
+      a.vy+=.3;a.x+=a.vx;a.y+=a.vy;a.spin+=.3*a.dir;
+      for(const e of ents)if(!e.dead&&hitR(box(a),box(e))){hurt(e,25);boom(a.x+9,a.y-15,6);a.vx*=-.3;break;}
+      if(a.y>=G){a.y=G;a.fly=false;a.vy=0;}
+    }else{
+      let tg=null,bd=1e9;for(const e of ents){const dd=Math.abs(e.x+e.w/2-a.x-9);if(!e.dead&&dd<bd){bd=dd;tg=e;}}
+      if(tg){a.dir=tg.x+tg.w/2>a.x+9?1:-1;
+        if(bd>150+a.off)a.x+=a.dir*1.7;
+        else if(a.cd<=0&&tg.x+tg.w>0&&tg.x<W){shots.push({x:a.x+9+a.dir*14,y:a.y-19,vx:a.dir*8,vy:0,g:0,dmg:6,r:2.5,col:'#9fd8ff',friendly:1});a.cd=45+Math.random()*30;sfx(1100,.04,'square',-500,.015);}
+      }
+      for(const e of ents)if(!e.dead&&a.inv<=0&&hitR(box(a),box(e))){a.hp-=C[e.k].touch;a.inv=30;boom(a.x+9,a.y-15,3);}
+    }
+    a.x=Math.max(-10,Math.min(W-8,a.x));
+  }
+  allies=allies.filter(a=>{if(a.hp<=0){boom(a.x+9,a.y-15,8,'#2f5fa8');return false;}return true;});
   for(const s of shots){
     s.x+=s.vx;s.y+=s.vy;s.vy+=s.g;
     const sb={x:s.x-s.r,y:s.y-s.r,w:s.r*2,h:s.r*2};
+    if(s.friendly){for(const e of ents)if(!e.dead&&hitR(sb,box(e))){hurt(e,s.dmg);s.dead=1;break;}if(s.x<-20||s.x>W+20)s.dead=1;continue;}
     if(ab&&hitR(ab,sb)){s.dead=1;boom(s.x,s.y,3,'#ddd');}
     else if(hitR(sb,pb)&&P.inv<=0){s.dead=1;P.hp-=s.dmg;P.inv=s.big?40:15;boom(s.x,s.y,s.big?12:3);if(s.big)shake=8;sfx(100,.15,'sawtooth',-40,.06);}
     else if(s.y>=G){s.dead=1;if(s.big)boom(s.x,G,8);}
@@ -427,6 +449,7 @@ function render(){
   if(state==='play'||state==='over'){
     const order=[...ents].sort((a,b)=>(a.k==='tren'||a.k==='auto')-(b.k==='tren'||b.k==='auto'));
     for(const e of order)drawEnt(e);
+    for(const a of allies){ctx.save();ctx.translate(a.x+9,a.y-(a.fly?15:0));if(a.fly)ctx.rotate(a.spin);ctx.scale(a.dir,1);if(a.fly)ctx.translate(0,15);if(a.inv>0&&(a.inv>>2)%2)ctx.globalAlpha=.4;drawSoldado(ctx,a.fly?0:a.t,true);ctx.restore();}
     if(state==='play')drawEnt(P);
     for(const s of shots){ctx.fillStyle=s.col;ctx.beginPath();ctx.arc(s.x,s.y,s.r,0,7);ctx.fill();if(s.big){ctx.fillStyle='#ff8a3d88';ctx.beginPath();ctx.arc(s.x-s.vx,s.y-s.vy,s.r*.8,0,7);ctx.fill();}}
     for(const p of parts){ctx.globalAlpha=Math.min(1,p.life/20);ctx.fillStyle=p.col;ctx.fillRect(p.x,p.y,p.s,p.s);}ctx.globalAlpha=1;
