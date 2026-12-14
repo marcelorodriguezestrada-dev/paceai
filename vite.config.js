@@ -17,7 +17,7 @@ function devApi(env) {
       }
       server.middlewares.use('/api', async (req, res, next) => {
         const name = (req.url || '').split('?')[0].replace(/^\/+|\/+$/g, '')
-        if (!/^[\w-]+$/.test(name)) return next()
+        if (!/^[a-zA-Z0-9][\w-]*$/.test(name)) return next()
         let mod
         try {
           mod = await server.ssrLoadModule(`/api/${name}.js`)

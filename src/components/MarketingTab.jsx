@@ -35,7 +35,6 @@ async function callGroq(prompt) {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
-      model: "llama-3.3-70b-versatile",
       max_tokens: 2000,
       system: `Sos un experto en marketing digital para running y apps fitness en Argentina.
 Creás contenido para redes sociales en español rioplatense, cercano, auténtico y que genere engagement.

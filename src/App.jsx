@@ -515,13 +515,13 @@ const ENGINES = [
     id: "llm",
     name: "LLM estándar",
     description: "Rápido y gratis para ideas generales",
-    model: "llama-3.3-70b-versatile",
+    model: "openai/gpt-oss-20b",
   },
   {
     id: "dedicated",
     name: "Modelo dedicado",
     description: "Más preciso para planes de entrenamiento",
-    model: "meta-llama/llama-4-scout-17b-16e-instruct",
+    model: "openai/gpt-oss-120b",
   },
 ];
 
@@ -2806,7 +2806,7 @@ IMPORTANTE: el plan completo tiene ${totalSemanas} semanas, pero en ESTA respues
         }),
       });
       const d = await res.json();
-      const analysis = d.content?.[0]?.text || "No se pudo analizar.";
+      const analysis = d.content?.[0]?.text || d.error || "No se pudo analizar.";
       setPrAnalysis(analysis);
       if (user) {
         setSavingPR(true);

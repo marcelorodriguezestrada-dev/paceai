@@ -1,7 +1,8 @@
 /**
  * PaceAI — Backend para análisis de imágenes
- * Groq no soporta visión en modelos gratuitos,
- * usamos llama-4-scout-17b-16e-instruct que sí soporta imágenes
+ * Groq retiró llama-4-scout (jul 2026), su único modelo con visión en el plan gratis.
+ * Configurá GROQ_VISION_MODEL en Vercel con un modelo de Groq que acepte imágenes
+ * para reactivar el análisis de fotos.
  */
 export default async function handler(req, res) {
   if (req.method !== "POST") {
@@ -14,6 +15,13 @@ export default async function handler(req, res) {
 
   if (!process.env.GROQ_API_KEY) {
     return res.status(500).json({ error: "GROQ_API_KEY no configurada en el servidor" });
+  }
+
+  const visionModel = process.env.GROQ_VISION_MODEL;
+  if (!visionModel) {
+    return res.status(503).json({
+      error: "El análisis de fotos no está disponible por ahora: Groq retiró su modelo de visión.",
+    });
   }
 
   const { imageBase64, imageType, text, system } = req.body;
@@ -49,7 +57,7 @@ export default async function handler(req, res) {
         Authorization: `Bearer ${process.env.GROQ_API_KEY}`,
       },
       body: JSON.stringify({
-        model: "meta-llama/llama-4-scout-17b-16e-instruct",
+        model: visionModel,
         max_tokens: 1000,
         messages,
       }),
