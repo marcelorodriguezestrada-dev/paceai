@@ -781,6 +781,48 @@ RESPONDÉ ÚNICAMENTE CON JSON VÁLIDO SIN MARKDOWN:
 }
 Generá exactamente ${totalSemanas} semanas. Cada semana DEBE incluir los 7 días (incluso los de descanso).`;
 };
+// ── Pide JSON a la IA vía /api/chat y lo parsea; tira Error con mensaje legible ──
+const askAIJSON = async ({ model, prompt, max_tokens = 4000 }) => {
+  let res;
+  try {
+    res = await fetch("/api/chat", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        model,
+        max_tokens,
+        json: true,
+        messages: [{ role: "user", content: prompt }],
+      }),
+    });
+  } catch {
+    throw new Error("No hay conexión con el servidor.");
+  }
+  const raw = await res.text();
+  let d;
+  try {
+    d = JSON.parse(raw);
+  } catch {
+    throw new Error(
+      res.status === 504
+        ? "La IA tardó demasiado en responder. Probá de nuevo."
+        : `Error del servidor (${res.status}).`,
+    );
+  }
+  if (!res.ok || d?.error) throw new Error(d?.error || `Error del servidor (${res.status}).`);
+  if (d?.finish_reason === "length")
+    throw new Error("La respuesta de la IA quedó cortada. Probá de nuevo.");
+  const text = String(d?.content?.[0]?.text || "")
+    .replace(/```(?:json)?\n?|```/g, "")
+    .trim();
+  const m = text.match(/\{[\s\S]*\}/);
+  try {
+    return JSON.parse(m ? m[0] : text);
+  } catch {
+    throw new Error("La IA devolvió un formato inválido. Probá de nuevo.");
+  }
+};
+
 const daysUntil = (d) => Math.ceil((new Date(d + "T12:00:00") - new Date()) / 86400000);
 
 // Calcula la próxima fecha de cobro/vencimiento de una suscripción (30 días desde aprobación)
@@ -2521,37 +2563,30 @@ Hora: ${hora}`);
     );
 
     try {
-      const res = await fetch("/api/chat", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
+      // Se pide de a bloques de semanas: un plan largo en una sola respuesta
+      // se corta (límite de tokens) o supera el tiempo máximo de la función.
+      const totalSemanas = macrocycle.reduce((acc, f) => acc + f.semanas, 0) || weeksAvailable;
+      const BLOCK = 4;
+      let plan = null;
+      for (let from = 1; from <= totalSemanas; from += BLOCK) {
+        const to = Math.min(from + BLOCK - 1, totalSemanas);
+        const blockPrompt =
+          totalSemanas <= BLOCK
+            ? prompt
+            : `${prompt}
+
+IMPORTANTE: el plan completo tiene ${totalSemanas} semanas, pero en ESTA respuesta generá SOLO las semanas ${from} a ${to} (campo "numero" de ${from} a ${to}), con los 7 días cada una.${from > 1 ? ' Podés dejar "macrociclo" y "consejos_generales" como listas vacías y "nutricion", "calzado" y "validacion" como "".' : ""}`;
+        const part = await askAIJSON({
           model: currentEngine.model,
-          max_tokens: 6000,
-          messages: [{ role: "user", content: prompt }],
-        }),
-      });
-      const d = await res.json();
-
-      let text =
-        d?.content?.[0]?.text ||
-        d?.choices?.[0]?.message?.content ||
-        JSON.stringify(d || {});
-      text = String(text || "")
-        .replace(/```(?:json)?\n?|```/g, "")
-        .trim();
-
-      let jsonText = null;
-      const objMatch = text.match(/\{[\s\S]*\}/);
-      if (objMatch) jsonText = objMatch[0];
-      else jsonText = text;
-
-      let plan;
-      try {
-        plan = JSON.parse(jsonText);
-      } catch (e) {
-        console.error("[genTrainPlan] JSON parse failed:", e);
-        throw e;
+          prompt: blockPrompt,
+          max_tokens: 5000,
+        });
+        if (!Array.isArray(part?.semanas) || part.semanas.length === 0)
+          throw new Error("La IA no devolvió semanas de entrenamiento.");
+        if (!plan) plan = part;
+        else plan.semanas = [...plan.semanas, ...part.semanas];
       }
+      plan.semanas = plan.semanas.map((w, i) => ({ ...w, numero: i + 1 }));
 
       // ── FIX: forzar la sesión de carrera al ÍNDICE correcto dentro de la última semana ──
       // No confiamos en que la IA pusiera tipo:"Carrera" en el índice correcto.
@@ -2633,7 +2668,7 @@ Hora: ${hora}`);
       }
     } catch (err) {
       console.error("[genTrainPlan] error:", err);
-      setTrainPlan({ error: true, race });
+      setTrainPlan({ error: true, race, message: err.message });
       trackEvent("plan_error", { raceId: race.id });
     }
     setGenPlan(false);
@@ -2657,25 +2692,13 @@ Hora: ${hora}`);
     )[races.length - 1];
 
     try {
-      const res = await fetch("/api/chat", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          model: currentEngine.model,
-          max_tokens: 8000,
-          messages: [{ role: "user", content: prompt }],
-        }),
+      const plan = await askAIJSON({
+        model: currentEngine.model,
+        prompt,
+        max_tokens: 8000,
       });
-      const d = await res.json();
-      let text =
-        d?.content?.[0]?.text ||
-        d?.choices?.[0]?.message?.content ||
-        JSON.stringify(d || {});
-      text = String(text || "")
-        .replace(/```(?:json)?\n?|```/g, "")
-        .trim();
-      const objMatch = text.match(/\{[\s\S]*\}/);
-      const plan = JSON.parse(objMatch ? objMatch[0] : text);
+      if (!Array.isArray(plan?.semanas) || plan.semanas.length === 0)
+        throw new Error("La IA no devolvió semanas de entrenamiento.");
 
       const full = {
         ...plan,
@@ -2712,7 +2735,7 @@ Hora: ${hora}`);
       }
     } catch (err) {
       console.error("[genMultiRacePlan] error:", err);
-      setTrainPlan({ error: true, race: mainRace });
+      setTrainPlan({ error: true, race: mainRace, message: err.message });
     }
     setGenPlan(false);
   };
@@ -2740,25 +2763,11 @@ Hora: ${hora}`);
     );
 
     try {
-      const res = await fetch("/api/chat", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          model: currentEngine.model,
-          max_tokens: 6000,
-          messages: [{ role: "user", content: prompt }],
-        }),
+      const result = await askAIJSON({
+        model: currentEngine.model,
+        prompt,
+        max_tokens: 6000,
       });
-      const d = await res.json();
-      let text =
-        d?.content?.[0]?.text ||
-        d?.choices?.[0]?.message?.content ||
-        JSON.stringify(d || {});
-      text = String(text || "")
-        .replace(/```(?:json)?\n?|```/g, "")
-        .trim();
-      const objMatch = text.match(/\{[\s\S]*\}/);
-      const result = JSON.parse(objMatch ? objMatch[0] : text);
 
       setRecalibrationData(result.recalibracion);
       const newPlan = mergeRecalibratedWeeks(
@@ -4266,6 +4275,11 @@ Hora: ${hora}`);
       return (
         <div className="tpage">
           <p style={{ color: "var(--or)" }}>Error al generar el plan.</p>
+          {trainPlan.message && (
+            <p style={{ color: "var(--mu)", fontSize: ".85rem", marginTop: 6 }}>
+              {trainPlan.message}
+            </p>
+          )}
           <button
             className="btnp"
             style={{ marginTop: 14 }}

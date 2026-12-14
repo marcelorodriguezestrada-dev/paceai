@@ -25,6 +25,7 @@ export default async function handler(req, res) {
     const body = {
       model: req.body.model || "llama-3.3-70b-versatile",
       max_tokens,
+      ...(req.body.json ? { response_format: { type: "json_object" } } : {}),
       messages: system
         ? [{ role: "system", content: system }, ...messages]
         : messages,
@@ -43,12 +44,24 @@ export default async function handler(req, res) {
 
     if (!response.ok || data.error) {
       const errMsg = data.error?.message || JSON.stringify(data);
-      console.error(`[chat] Groq error: ${errMsg}`);
-      return res.status(500).json({ error: errMsg });
+      console.error(`[chat] Groq error ${response.status}: ${errMsg}`);
+      if (response.status === 429) {
+        return res.status(429).json({
+          error: "La IA está saturada (límite de uso de Groq). Esperá un minuto y probá de nuevo.",
+        });
+      }
+      if (response.status === 401) {
+        return res.status(500).json({ error: "GROQ_API_KEY inválida en el servidor" });
+      }
+      return res.status(502).json({ error: errMsg });
     }
 
-    const text = data.choices?.[0]?.message?.content || "";
-    return res.status(200).json({ content: [{ type: "text", text }] });
+    const choice = data.choices?.[0];
+    const text = choice?.message?.content || "";
+    return res.status(200).json({
+      content: [{ type: "text", text }],
+      finish_reason: choice?.finish_reason,
+    });
 
   } catch (err) {
     console.error(`[chat] catch: ${err.message}`);
