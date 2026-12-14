@@ -787,7 +787,21 @@ RESPONDÉ ÚNICAMENTE CON JSON VÁLIDO SIN MARKDOWN:
 Generá exactamente ${totalSemanas} semanas. Cada semana DEBE incluir los 7 días (incluso los de descanso).`;
 };
 // ── Pide JSON a la IA vía /api/chat y lo parsea; tira Error con mensaje legible ──
-const askAIJSON = async ({ model, prompt, max_tokens = 4000 }) => {
+const askAIJSON = async ({ model, prompt, max_tokens = 4000, onWait }) => {
+  // Si Groq devuelve límite por minuto (429), esperamos y reintentamos solos.
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await askAIJSONOnce({ model, prompt, max_tokens });
+    } catch (err) {
+      if (!err.rateLimited || err.daily || attempt >= 3) throw err;
+      const secs = Math.min(Math.max(Math.ceil(err.retryAfter || 20), 5), 60);
+      onWait?.(secs);
+      await new Promise((r) => setTimeout(r, secs * 1000));
+    }
+  }
+};
+
+const askAIJSONOnce = async ({ model, prompt, max_tokens }) => {
   let res;
   try {
     res = await fetch("/api/chat", {
@@ -814,7 +828,15 @@ const askAIJSON = async ({ model, prompt, max_tokens = 4000 }) => {
         : `Error del servidor (${res.status}).`,
     );
   }
-  if (!res.ok || d?.error) throw new Error(d?.error || `Error del servidor (${res.status}).`);
+  if (!res.ok || d?.error) {
+    const e = new Error(d?.error || `Error del servidor (${res.status}).`);
+    if (res.status === 429) {
+      e.rateLimited = true;
+      e.retryAfter = d?.retryAfter;
+      e.daily = !!d?.daily;
+    }
+    throw e;
+  }
   if (d?.finish_reason === "length")
     throw new Error("La respuesta de la IA quedó cortada. Probá de nuevo.");
   const text = String(d?.content?.[0]?.text || "")
@@ -1939,6 +1961,7 @@ export default function RunnerAI() {
 
   const [trainPlan, setTrainPlanRaw] = useState(() => loadPersistedPlan());
   const [genPlan, setGenPlan] = useState(false);
+  const [genPlanStatus, setGenPlanStatus] = useState("");
   const [activeWeek, setActiveWeekRaw] = useState(() => {
     try { return parseInt(localStorage.getItem(WEEK_KEY) || "0"); } catch { return 0; }
   });
@@ -2581,10 +2604,19 @@ Hora: ${hora}`);
             : `${prompt}
 
 IMPORTANTE: el plan completo tiene ${totalSemanas} semanas, pero en ESTA respuesta generá SOLO las semanas ${from} a ${to} (campo "numero" de ${from} a ${to}), con los 7 días cada una.${from > 1 ? ' Podés dejar "macrociclo" y "consejos_generales" como listas vacías y "nutricion", "calzado" y "validacion" como "".' : ""}`;
+        setGenPlanStatus(
+          totalSemanas <= BLOCK
+            ? "Generando tu plan..."
+            : `Generando semanas ${from} a ${to} de ${totalSemanas}...`,
+        );
         const part = await askAIJSON({
           model: currentEngine.model,
           prompt: blockPrompt,
-          max_tokens: 5000,
+          max_tokens: 4000,
+          onWait: (secs) =>
+            setGenPlanStatus(
+              `La IA está con mucha demanda. Reintentando en ${secs} segundos (semanas ${from} a ${to})...`,
+            ),
         });
         if (!Array.isArray(part?.semanas) || part.semanas.length === 0)
           throw new Error("La IA no devolvió semanas de entrenamiento.");
@@ -2677,6 +2709,7 @@ IMPORTANTE: el plan completo tiene ${totalSemanas} semanas, pero en ESTA respues
       trackEvent("plan_error", { raceId: race.id });
     }
     setGenPlan(false);
+    setGenPlanStatus("");
   };
 
   // ── Generación de plan multi-carrera ──────────────────────────────────────
@@ -2701,6 +2734,8 @@ IMPORTANTE: el plan completo tiene ${totalSemanas} semanas, pero en ESTA respues
         model: currentEngine.model,
         prompt,
         max_tokens: 8000,
+        onWait: (secs) =>
+          setGenPlanStatus(`La IA está con mucha demanda. Reintentando en ${secs} segundos...`),
       });
       if (!Array.isArray(plan?.semanas) || plan.semanas.length === 0)
         throw new Error("La IA no devolvió semanas de entrenamiento.");
@@ -2743,6 +2778,7 @@ IMPORTANTE: el plan completo tiene ${totalSemanas} semanas, pero en ESTA respues
       setTrainPlan({ error: true, race: mainRace, message: err.message });
     }
     setGenPlan(false);
+    setGenPlanStatus("");
   };
 
   // ── Recalibración post-carrera control ───────────────────────────────────
@@ -4265,7 +4301,7 @@ IMPORTANTE: el plan completo tiene ${totalSemanas} semanas, pero en ESTA respues
       return (
         <div className="lcenter">
           <div className="spin" />
-          <div className="ltxt">Generando tu plan...</div>
+          <div className="ltxt">{genPlanStatus || "Generando tu plan..."}</div>
         </div>
       );
     if (!trainPlan)

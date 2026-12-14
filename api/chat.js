@@ -36,7 +36,11 @@ export default async function handler(req, res) {
     if (!result.ok) {
       if (result.status === 429) {
         return res.status(429).json({
-          error: "La IA está saturada (límite de uso de Groq). Esperá un minuto y probá de nuevo.",
+          error: result.daily
+            ? "Se agotó el cupo diario de la IA (plan gratis de Groq). Probá de nuevo mañana o pasá a un plan pago en Groq."
+            : "La IA está saturada (límite de uso de Groq). Esperá un minuto y probá de nuevo.",
+          retryAfter: result.retryAfter,
+          daily: !!result.daily,
         });
       }
       if (result.status === 401) {
