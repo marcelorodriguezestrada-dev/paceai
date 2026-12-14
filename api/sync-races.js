@@ -1,3 +1,4 @@
+import { DEFAULT_MODEL } from "./_groq.js";
 /**
  * /api/sync-races
  * Cron job semanal — extrae carreras de dondecorrer.com via Jina AI + Groq
@@ -72,7 +73,8 @@ argentino para los próximos 6 meses con al menos 15 carreras reales conocidas.`
       "Content-Type": "application/json",
     },
     body: JSON.stringify({
-      model: "llama-3.3-70b-versatile",
+      model: process.env.GROQ_MODEL || DEFAULT_MODEL,
+      reasoning_effort: "low",
       temperature: 0.1,
       max_tokens: 4000,
       messages: [
