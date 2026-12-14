@@ -38,19 +38,36 @@ async function callOnce(body) {
     body: JSON.stringify(payload),
   });
   const data = await response.json().catch(() => ({}));
-  return { response, data };
+  const retryAfter = parseFloat(response.headers.get("retry-after")) || null;
+  return { response, data, retryAfter };
 }
 
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+// Límite diario (tokens/requests per day): esperar unos segundos no sirve
+const isDailyLimit = (msg = "") => /per day|\(TPD\)|\(RPD\)/i.test(msg);
+
 /**
- * Llama a Groq. Si el modelo ya no existe, reintenta con los siguientes de la lista.
- * Devuelve { ok, status, error, text, finish_reason, model }.
+ * Llama a Groq.
+ * - Si el modelo ya no existe → prueba el siguiente de la lista.
+ * - Si hay límite de uso (429) → prueba el siguiente modelo (cada modelo tiene
+ *   su propio cupo) y, si todos están limitados, espera una vez lo que pide
+ *   Groq (hasta MAX_WAIT_S) y reintenta.
+ * Devuelve { ok, status, error, text, finish_reason, model, retryAfter, daily }.
  */
+const MAX_WAIT_S = 20;
+
 export async function groqChat(body) {
   const first = resolveModel(body.model);
-  const candidates = [first, ...TEXT_MODELS.filter((m) => m !== first)];
+  const candidates = process.env.GROQ_MODEL
+    ? [first]
+    : [first, ...TEXT_MODELS.filter((m) => m !== first)];
   let last;
-  for (const model of candidates) {
-    const { response, data } = await callOnce({ ...body, model });
+  let waited = false;
+
+  for (let i = 0; i < candidates.length; i++) {
+    const model = candidates[i];
+    const { response, data, retryAfter } = await callOnce({ ...body, model });
     if (response.ok && !data.error) {
       const choice = data.choices?.[0];
       return {
@@ -62,9 +79,23 @@ export async function groqChat(body) {
       };
     }
     const error = data.error?.message || JSON.stringify(data);
-    last = { ok: false, status: response.status, error, model };
+    const daily = isDailyLimit(error);
+    last = { ok: false, status: response.status, error, model, retryAfter, daily };
     console.error(`[groq] ${model} → ${response.status}: ${error}`);
-    if (!isModelGone(response.status, error)) break;
+
+    if (isModelGone(response.status, error)) continue;
+    if (response.status === 429) {
+      if (i < candidates.length - 1) continue;
+      // Todos los modelos limitados: si es límite por minuto, esperar y reintentar una vez
+      const wait = retryAfter ?? 10;
+      if (!waited && !daily && wait <= MAX_WAIT_S) {
+        waited = true;
+        await sleep(wait * 1000 + 500);
+        i = -1; // volver a empezar por el primer modelo
+        continue;
+      }
+    }
+    break;
   }
   return last;
 }
