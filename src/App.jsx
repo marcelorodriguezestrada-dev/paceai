@@ -1588,20 +1588,17 @@ function CoachChat({ user, subscription, FB }) {
       // Si es plan básico → respuesta automática de IA
       if (!isPaid) {
         setTimeout(async () => {
-          const aiResp = await fetch("https://api.x.ai/v1/chat/completions", {
+          const aiResp = await fetch("/api/chat", {
             method: "POST",
-            headers: { "Content-Type": "application/json", Authorization: `Bearer ${import.meta.env.VITE_GROK_KEY}` },
+            headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
-              model: "grok-3",
               max_tokens: 300,
-              messages: [
-                { role: "system", content: `Sos PaceAI, un coach de running de Buenos Aires. Respondés mensajes de corredores de forma breve, cálida y motivadora. El corredor usa el plan básico gratuito. Al final de cada respuesta, mencioná sutilmente que con el plan ILIMITADO ($4.990/mes) tienen acceso a Marcelo Rodríguez como coach humano para respuestas personalizadas. Máximo 3 oraciones.` },
-                { role: "user", content: txt },
-              ],
+              system: `Sos PaceAI, un coach de running de Buenos Aires. Respondés mensajes de corredores de forma breve, cálida y motivadora. El corredor usa el plan básico gratuito. Al final de cada respuesta, mencioná sutilmente que con el plan ILIMITADO ($4.990/mes) tienen acceso a Marcelo Rodríguez como coach humano para respuestas personalizadas. Máximo 3 oraciones.`,
+              messages: [{ role: "user", content: txt }],
             }),
-          }).then(r => r.json());
+          }).then(r => r.json()).catch(() => ({}));
 
-          const aiText = aiResp.choices?.[0]?.message?.content || "¡Gracias por tu mensaje! Seguí entrenando con constancia. 💪";
+          const aiText = aiResp.content?.[0]?.text || "¡Gracias por tu mensaje! Seguí entrenando con constancia. 💪";
           const aiTs = new Date().toISOString();
           const aiDocId = `msg_${Date.now()}`;
 

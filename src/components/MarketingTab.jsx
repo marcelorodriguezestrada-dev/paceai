@@ -16,8 +16,6 @@ function saveDraft(form, campaign) {
   } catch {}
 }
 
-const GROQ_API = "https://api.groq.com/openai/v1/chat/completions";
-const GROQ_KEY = import.meta.env.VITE_GROQ_API_KEY;
 const BASE_URL = "https://paceia.ezeti.pro";
 
 const REDES = [
@@ -32,29 +30,22 @@ const OBJETIVOS  = ["Conseguir inscripciones", "Generar awareness de PaceAI", "P
 const TONOS      = ["Motivacional", "Técnico/datos", "Humor corredor", "Emocional/historia"];
 
 async function callGroq(prompt) {
-  const res = await fetch(GROQ_API, {
+  // Pasa por /api/chat: la GROQ_API_KEY queda en el servidor, no en el navegador
+  const res = await fetch("/api/chat", {
     method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      "Authorization": `Bearer ${GROQ_KEY}`,
-    },
+    headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
       model: "llama-3.3-70b-versatile",
       max_tokens: 2000,
-      messages: [
-        {
-          role: "system",
-          content: `Sos un experto en marketing digital para running y apps fitness en Argentina.
+      system: `Sos un experto en marketing digital para running y apps fitness en Argentina.
 Creás contenido para redes sociales en español rioplatense, cercano, auténtico y que genere engagement.
 Respondés SOLO con JSON válido, sin markdown, sin texto extra.`,
-        },
-        { role: "user", content: prompt },
-      ],
+      messages: [{ role: "user", content: prompt }],
     }),
   });
-  if (!res.ok) throw new Error(`Groq error ${res.status}`);
-  const d = await res.json();
-  return d.choices[0].message.content;
+  const d = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(d.error || `Error IA ${res.status}`);
+  return d.content?.[0]?.text || "";
 }
 
 function CopyBtn({ text, small }) {

@@ -11,6 +11,10 @@ export default async function handler(req, res) {
   res.setHeader("Access-Control-Allow-Methods", "POST");
   res.setHeader("Access-Control-Allow-Headers", "Content-Type");
 
+  if (!process.env.GROQ_API_KEY) {
+    return res.status(500).json({ error: "GROQ_API_KEY no configurada en el servidor" });
+  }
+
   const { messages, system, max_tokens = 1000 } = req.body;
 
   if (!messages || !Array.isArray(messages)) {

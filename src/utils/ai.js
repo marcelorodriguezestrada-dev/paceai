@@ -1,23 +1,22 @@
 /**
- * PaceAI — Helpers para llamadas a la API de Claude (Anthropic)
- * La API key se inyecta automáticamente desde el entorno de Claude.ai
+ * PaceAI — Helpers de IA
+ * Todas las llamadas pasan por las funciones serverless (/api/chat y /api/vision),
+ * que usan Groq con la GROQ_API_KEY guardada en el servidor.
  */
 
-const CLAUDE_URL = 'https://api.anthropic.com/v1/messages'
-const MODEL      = 'claude-sonnet-4-20250514'
+const readText = async (r) => {
+  const d = await r.json().catch(() => ({}))
+  if (!r.ok || d.error) throw new Error(d.error || `Error IA ${r.status}`)
+  return d.content?.[0]?.text || ''
+}
 
 export const callClaude = async ({ system, messages, maxTokens = 1000 }) => {
-  const body = { model: MODEL, max_tokens: maxTokens, messages }
-  if (system) body.system = system
-
-  const r = await fetch(CLAUDE_URL, {
+  const r = await fetch('/api/chat', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
+    body: JSON.stringify({ system, messages, max_tokens: maxTokens }),
   })
-  const d = await r.json()
-  if (d.error) throw new Error(d.error.message)
-  return d.content?.[0]?.text || ''
+  return readText(r)
 }
 
 export const callClaudeJSON = async (opts) => {
@@ -30,16 +29,12 @@ export const callClaudeJSON = async (opts) => {
 }
 
 export const callClaudeVision = async ({ system, text, imageBase64, imageType }) => {
-  return callClaude({
-    system,
-    messages: [{
-      role: 'user',
-      content: [
-        { type: 'image', source: { type: 'base64', media_type: imageType, data: imageBase64 } },
-        { type: 'text', text },
-      ],
-    }],
+  const r = await fetch('/api/vision', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ system, text, imageBase64, imageType }),
   })
+  return readText(r)
 }
 
 export const fileToBase64 = (file) => new Promise((res, rej) => {
