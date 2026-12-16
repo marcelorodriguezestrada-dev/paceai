@@ -674,6 +674,98 @@ const calcMacrocycle = (weeksAvailable, distanceStr) => {
   }
 };
 
+// ── Plan "Salud": corredor amateur que corre por bienestar, sin carrera ni tiempo ──
+const calcHealthMacrocycle = (weeksAvailable) => {
+  const weeks = Math.min(Math.max(weeksAvailable, 4), 52);
+  const adapt = Math.max(1, Math.round(weeks * 0.35));
+  const build = Math.max(1, Math.round(weeks * 0.4));
+  const hold = Math.max(1, weeks - adapt - build);
+  return [
+    {
+      fase: "Adaptación",
+      semanas: adapt,
+      enfoque: "Caminar + trotar suave, crear el hábito, cuidar articulaciones",
+      volMin: 6,
+      volMax: 12,
+    },
+    {
+      fase: "Construcción",
+      semanas: build,
+      enfoque: "Más minutos de trote continuo, fuerza básica y movilidad",
+      volMin: 10,
+      volMax: 18,
+    },
+    {
+      fase: "Consolidación",
+      semanas: hold,
+      enfoque: "Sostener 30-45' de trote cómodo como hábito de salud",
+      volMin: 14,
+      volMax: 24,
+    },
+  ];
+};
+
+const buildHealthPlanPrompt = (profile, weeksAvailable, macrocycle) => {
+  const totalSemanas = macrocycle.reduce((acc, f) => acc + f.semanas, 0);
+  let semOffset = 1;
+  const macroStr = macrocycle
+    .map((f) => {
+      const inicio = semOffset;
+      semOffset += f.semanas;
+      return `  Fase: ${f.fase} (semanas ${inicio}-${semOffset - 1}) — ${f.enfoque} — aprox. ${f.volMin}-${f.volMax}km/semana`;
+    })
+    .join("\n");
+  const profileStr = profile
+    ? `CORREDOR: ${profile.name || "sin nombre"} | Nivel: ${profile.level || "principiante"} | ${profile.age ? profile.age + " años" : ""} | ${profile.weight ? profile.weight + "kg" : ""} | ${profile.height ? profile.height + "cm" : ""} | ${profile.days || 3} días/semana | Ritmo de vida: ${profile.lifeRhythm || "moderado"}`
+    : "CORREDOR: perfil no disponible, asumir principiante sedentario";
+  return `Sos PaceAI, un coach de running cercano y didáctico. Armás un plan para un CORREDOR AMATEUR QUE CORRE POR SALUD: no prepara ninguna carrera ni busca un tiempo. El objetivo es crear el hábito, mejorar la salud cardiovascular, el ánimo y el descanso, y NO lesionarse.
+
+${profileStr}
+SEMANAS: ${weeksAvailable}
+
+ESTRUCTURA (${totalSemanas} semanas):
+${macroStr}
+
+REGLAS:
+1. Intensidad SIEMPRE suave: "ritmo conversacional" (podés hablar en frases completas mientras corrés). En "ritmo" usá esfuerzo percibido, ej: "Suave — 4/10, podés charlar", no minutos por km.
+2. Si es principiante, empezá con intervalos de caminar y trotar (ej. 1' trote + 2' caminata x 8) y progresá de a poco hasta trote continuo.
+3. Progresión máxima +10% de tiempo total por semana. Cada 3-4 semanas, una semana más liviana para asimilar.
+4. Respetá los días por semana del perfil; el resto son descanso o caminata/movilidad. Nunca dos días seguidos de trote para principiantes.
+5. Incluí 2 veces por semana fuerza básica con peso corporal (sentadillas, puente de glúteos, plancha, estocadas) de 15-20' (marcá core:true).
+6. Cada sesión de trote: 5-10' de caminata/entrada en calor y al final 5' de vuelta a la calma + elongación.
+7. EXPLICÁ BIEN: en "descripcion" contá paso a paso qué hacer (minutos de cada bloque) y en una frase POR QUÉ sirve para la salud. Lenguaje simple, sin jerga técnica.
+8. En "consejo" de cada semana: un tip práctico (hidratación, calzado, sueño, cómo saber si vas muy rápido, motivación).
+9. En "consejos_generales" incluí: cómo medir el esfuerzo (test del habla), señales para frenar y consultar al médico (dolor en el pecho, mareos, dolor articular que no cede), y la recomendación de hacerse un chequeo médico antes de empezar si tiene más de 40 años o es sedentario.
+10. NO hay sesión de tipo "Carrera". En "validacion" contá en 2-3 frases qué va a lograr al terminar y cómo seguir después.
+11. Español rioplatense, de vos a vos, tono motivador.
+
+RESPONDÉ ÚNICAMENTE CON JSON VÁLIDO SIN MARKDOWN:
+{
+  "macrociclo": [{"fase":"string","semanas_inicio":1,"semanas_fin":3,"objetivo":"string"}],
+  "semanas": [{
+    "numero":1,
+    "fase":"Adaptación",
+    "objetivo":"string",
+    "volumen_km":"8",
+    "sesiones":[
+      {"dia":"Lunes","tipo":"Caminar + trotar","distancia":"25 min","ritmo":"Suave — 4/10, podés charlar","descripcion":"5' caminata rápida. Luego 8 veces: 1' trote suave + 2' caminando. Terminá con 5' caminando y elongación. Sirve para que corazón y articulaciones se adapten sin sobrecarga.","core":false},
+      {"dia":"Martes","tipo":"Descanso","distancia":"-","ritmo":"-","descripcion":"string","core":false},
+      {"dia":"Miércoles","tipo":"Fuerza","distancia":"20 min","ritmo":"-","descripcion":"string","core":true},
+      {"dia":"Jueves","tipo":"Caminar + trotar","distancia":"25 min","ritmo":"string","descripcion":"string","core":false},
+      {"dia":"Viernes","tipo":"Descanso","distancia":"-","ritmo":"-","descripcion":"string","core":false},
+      {"dia":"Sábado","tipo":"Trote suave","distancia":"30 min","ritmo":"string","descripcion":"string","core":false},
+      {"dia":"Domingo","tipo":"Caminata / movilidad","distancia":"30 min","ritmo":"Muy suave","descripcion":"string","core":false}
+    ],
+    "consejo":"string"
+  }],
+  "consejos_generales":["string"],
+  "nutricion":"string",
+  "calzado":"string",
+  "validacion":"string"
+}
+Generá exactamente ${totalSemanas} semanas. Cada semana DEBE incluir los 7 días (incluso los de descanso).`;
+};
+
 const validateGoalPace = (profile, race) => {
   if (!profile?.goalTime || !profile?.time1600) return null;
   const dist = (race?.distance || "").toLowerCase();
@@ -2577,18 +2669,22 @@ Hora: ${hora}`);
     const totalDays = Math.round((raceDate - planCreation) / (24 * 60 * 60 * 1000));
     const weeksAvailable = Math.max(4, Math.floor(totalDays / 7) + 1);
     setPlanStartDate(planCreation); // guardar fecha de inicio para los cálculos de fechas
-    const macrocycle = calcMacrocycle(weeksAvailable, race.distance);
+    const macrocycle = race.isHealth
+      ? calcHealthMacrocycle(weeksAvailable)
+      : calcMacrocycle(weeksAvailable, race.distance);
     const activeProfile = pForm.weight ? pForm : profile;
     const paceZones = activeProfile?.time1600
       ? calcPaceZones(activeProfile.time1600)
       : null;
-    const prompt = buildPlanPrompt(
-      race,
-      activeProfile,
-      weeksAvailable,
-      macrocycle,
-      paceZones,
-    );
+    const prompt = race.isHealth
+      ? buildHealthPlanPrompt(activeProfile, weeksAvailable, macrocycle)
+      : buildPlanPrompt(
+          race,
+          activeProfile,
+          weeksAvailable,
+          macrocycle,
+          paceZones,
+        );
 
     try {
       // Se pide de a bloques de semanas: un plan largo en una sola respuesta
@@ -2629,7 +2725,7 @@ IMPORTANTE: el plan completo tiene ${totalSemanas} semanas, pero en ESTA respues
       // No confiamos en que la IA pusiera tipo:"Carrera" en el índice correcto.
       // Calculamos el offset real en días desde planCreation hasta race.date,
       // y de ahí derivamos en qué posición (0-6) de la última semana debe caer.
-      if (plan?.semanas?.length) {
+      if (!race.isHealth && plan?.semanas?.length) {
         const lastWeek = plan.semanas[plan.semanas.length - 1];
         if (lastWeek?.sesiones?.length === 7) {
           const totalDaysToRace = Math.round((raceDate - planCreation) / (24 * 60 * 60 * 1000));
@@ -4411,7 +4507,13 @@ IMPORTANTE: el plan completo tiene ${totalSemanas} semanas, pero en ESTA respues
                   padding: "3px 10px",
                   borderRadius: 20,
                 }}>
-                  {daysLeft === 0 ? "¡Es hoy!" : `${daysLeft} días para la carrera`}
+                  {race?.isGeneric
+                    ? daysLeft === 0
+                      ? "¡Último día del plan!"
+                      : `${daysLeft} días para terminar el plan`
+                    : daysLeft === 0
+                      ? "¡Es hoy!"
+                      : `${daysLeft} días para la carrera`}
                 </span>
               )}
             </div>
